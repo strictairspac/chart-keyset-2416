@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 from src.constants.job_state import JobState
 from src.models.reviews import reviews
-from . import audit, runs
+from . import audit, deliveries, runs
 
 
 def get(db, run_id):
@@ -20,6 +20,8 @@ def sign(db, run_id, data, actor):
         raise HTTPException(409, "批次执行成功后才能签核")
     try:
         db.execute(insert(reviews).values(run_id=run_id, note=data.note, actor=actor, created_at=int(time())))
+        # 外发任务与签核同事务落库：印务停收不影响签核，恢复后由 worker 补送
+        deliveries.enqueue(db, run_id)
     except IntegrityError as exc:
         raise HTTPException(409, "该批次已经签核") from exc
     audit.record(db, "review", actor, "run", run_id)

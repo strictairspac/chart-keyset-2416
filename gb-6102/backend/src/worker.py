@@ -6,6 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from src.config.resources import cache, engine
+from src.services import deliveries
 from src.services.execution import JobFailure, fail, service_one
 
 logging.basicConfig(level=logging.INFO)
@@ -30,6 +31,13 @@ def work():
                 logger.exception("Execution %s failed", exc.run_id)
                 fail(exc)
                 continue
+            try:
+                if deliveries.dispatch_one():
+                    continue
+            except SQLAlchemyError:
+                raise
+            except Exception:
+                logger.exception("Delivery dispatch failed")
             cache.blpop("workbench:wake", timeout=1)
         except (RedisError, SQLAlchemyError):
             logger.exception("Worker connection unavailable")

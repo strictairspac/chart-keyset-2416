@@ -8,6 +8,7 @@ x-app: &app
     JWT_SECRET: ${JWT_SECRET:-local-demo-replace-with-a-random-secret-20261124}
     DEMO_PASSWORD: ${DEMO_PASSWORD:-Demo-DbWorkbench-2026}
     SEED_DEMO: ${SEED_DEMO:-true}
+    PRINTER_URL: http://printer:8000
   volumes:
     - evidence:/var/lib/workbench
 services:
@@ -48,6 +49,20 @@ services:
       interval: 2s
       timeout: 4s
       retries: 25
+  printer:
+    image: ${COMPOSE_PROJECT_NAME:-db6102-chart-keyset}-app:local
+    container_name: ${COMPOSE_PROJECT_NAME:-db6102-chart-keyset}-printer
+    command: ["uvicorn", "src.printer.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      PRINTER_DB: /var/lib/printer/intake.db
+      PRINTER_DROP_FIRST: ${PRINTER_DROP_FIRST:-false}
+    volumes:
+      - printer-data:/var/lib/printer
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+      interval: 2s
+      timeout: 4s
+      retries: 15
   db:
     container_name: ${COMPOSE_PROJECT_NAME:-db6102-chart-keyset}-db
     image: mysql:8.0
@@ -76,3 +91,4 @@ volumes:
   database:
   redis:
   evidence:
+  printer-data:

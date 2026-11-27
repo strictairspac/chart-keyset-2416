@@ -22,4 +22,11 @@ def new_run(case_id, data, user):
 
 def new_review(run_id, data, user):
     with engine.begin() as db:
-        return reviews.sign(db, run_id, data, user["username"])
+        review = reviews.sign(db, run_id, data, user["username"])
+    try:
+        cache.lpush("workbench:wake", "deliver")
+        cache.ltrim("workbench:wake", 0, 99)
+    except RedisError:
+        # 外发队列在数据库中，worker 每秒轮询兜底
+        pass
+    return review
